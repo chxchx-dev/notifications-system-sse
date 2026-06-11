@@ -1,0 +1,12 @@
+{
+  "name": "notifications-system-sse",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/notification-service",
+    "start": "npm run start --workspace=apps/notification-service",
+    "test": "npm run test --workspace=apps/notification-service"
+  }
+}

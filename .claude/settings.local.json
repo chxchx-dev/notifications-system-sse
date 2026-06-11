@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\dev\\\\Christ\\\\personal-projects\\\\projects\\\\notifications-system-sse\\\\apps\\\\notification-service\\\\test\")"
+    ]
+  }
+}
