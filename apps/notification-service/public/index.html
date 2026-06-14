@@ -11,12 +11,16 @@
       h2 { font-size: 1rem; margin-bottom: 0.75rem; color: #94a3b8; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
       .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1.25rem; }
-      input, select { width: 100%; padding: 0.5rem 0.75rem; background: #0f172a; border: 1px solid #475569; border-radius: 6px; color: #e2e8f0; font-size: 0.875rem; margin-bottom: 0.75rem; }
+      label { font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 0.25rem; }
+      input { width: 100%; padding: 0.5rem 0.75rem; background: #0f172a; border: 1px solid #475569; border-radius: 6px; color: #e2e8f0; font-size: 0.875rem; margin-bottom: 0.75rem; }
       button { padding: 0.5rem 1rem; border: none; border-radius: 6px; font-size: 0.875rem; cursor: pointer; font-weight: 500; }
-      .btn-connect { background: #22c55e; color: #052e16; }
+      .btn-connect    { background: #22c55e; color: #052e16; }
       .btn-disconnect { background: #ef4444; color: #fff; }
-      .btn-send { background: #3b82f6; color: #fff; }
-      .btn-broadcast { background: #a855f7; color: #fff; }
+      .btn-send       { background: #3b82f6; color: #fff; }
+      .btn-broadcast  { background: #a855f7; color: #fff; }
+      .btn-clear      { background: #334155; color: #94a3b8; padding: 2px 8px; font-size: 0.75rem; margin-left: 1rem; }
+      .row { display: flex; gap: 0.5rem; }
+      .row button { flex: 1; }
       .status { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.875rem; }
       .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
       .dot.connected { background: #22c55e; animation: pulse 2s infinite; }
@@ -27,15 +31,12 @@
       .log-entry .type { color: #38bdf8; font-weight: 600; }
       .log-entry .data { color: #a3e635; }
       .log-entry.system { color: #94a3b8; font-style: italic; }
-      .row { display: flex; gap: 0.5rem; }
-      .row button { flex: 1; }
-      label { font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 0.25rem; }
     </style>
   </head>
   <body>
     <h1>SSE Notification Service — Test Client</h1>
+
     <div class="grid">
-      <!-- Connection panel -->
       <div class="card">
         <h2>Connection</h2>
         <div class="status">
@@ -45,12 +46,11 @@
         <label>User ID</label>
         <input id="userId" value="user-1" />
         <div class="row">
-          <button class="btn-connect" onclick="connect()">Connect</button>
-          <button class="btn-disconnect" onclick="disconnect()">Disconnect</button>
+          <button class="btn-connect" id="btnConnect">Connect</button>
+          <button class="btn-disconnect" id="btnDisconnect">Disconnect</button>
         </div>
       </div>
 
-      <!-- Send panel -->
       <div class="card">
         <h2>Send Notification</h2>
         <label>Target User ID</label>
@@ -60,113 +60,101 @@
         <label>Data (JSON)</label>
         <input id="notifData" value='{"contactId":"contact-123","newStatus":"prospect"}' />
         <div class="row">
-          <button class="btn-send" onclick="sendNotification()">Send to User</button>
-          <button class="btn-broadcast" onclick="broadcastNotification()">Broadcast All</button>
+          <button class="btn-send" id="btnSend">Send to User</button>
+          <button class="btn-broadcast" id="btnBroadcast">Broadcast All</button>
         </div>
       </div>
     </div>
 
-    <!-- Log -->
     <div class="card" style="margin-top: 1.5rem;">
-      <h2 style="margin-bottom: 0.75rem;">
+      <h2>
         Event Log
-        <button onclick="clearLog()" style="background:#334155;color:#94a3b8;margin-left:1rem;padding:2px 8px;font-size:0.75rem;">Clear</button>
+        <button class="btn-clear" id="btnClear">Clear</button>
       </h2>
       <div class="log" id="log"></div>
     </div>
 
+    <script src="/sse-client.js"></script>
     <script>
-      let eventSource = null;
+      const client = new SSENotificationClient();
+      const log = document.getElementById("log");
 
-      function connect() {
-        const userId = document.getElementById("userId").value.trim();
-        if (!userId) return alert("Enter a user ID");
-        if (eventSource) eventSource.close();
-
-        eventSource = new EventSource(`/api/notify?userId=${encodeURIComponent(userId)}`);
-
-        eventSource.onopen = () => {
-          setStatus(true, `Connected as ${userId}`);
-          logSystem(`Connected to SSE stream as ${userId}`);
-        };
-
-        eventSource.onmessage = (e) => {
-          try {
-            const notif = JSON.parse(e.data);
-            logNotification(notif);
-          } catch {
-            logSystem(`Raw: ${e.data}`);
-          }
-        };
-
-        eventSource.onerror = () => {
-          setStatus(false, "Reconnecting...");
-          logSystem("Connection lost — browser will retry automatically");
-        };
-      }
-
-      function disconnect() {
-        if (eventSource) {
-          eventSource.close();
-          eventSource = null;
-        }
-        setStatus(false, "Disconnected");
-        logSystem("Manually disconnected");
-      }
-
-      async function sendNotification() {
-        const userId = document.getElementById("targetUserId").value.trim();
-        const type = document.getElementById("notifType").value.trim();
-        let data = {};
-        try { data = JSON.parse(document.getElementById("notifData").value); } catch {}
-
-        const res = await fetch("/api/notify/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId, type, data }),
-        });
-        const result = await res.json();
-        logSystem(`POST /send → ${JSON.stringify(result)}`);
-      }
-
-      async function broadcastNotification() {
-        const type = document.getElementById("notifType").value.trim();
-        let data = {};
-        try { data = JSON.parse(document.getElementById("notifData").value); } catch {}
-
-        const res = await fetch("/api/notify/broadcast", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type, data }),
-        });
-        const result = await res.json();
-        logSystem(`POST /broadcast → ${JSON.stringify(result)}`);
-      }
+      // --- UI helpers ---
 
       function setStatus(connected, text) {
         document.getElementById("dot").className = "dot" + (connected ? " connected" : "");
         document.getElementById("statusText").textContent = text;
       }
 
-      function logNotification(notif) {
-        const log = document.getElementById("log");
+      function logEntry(html, isSystem = false) {
         const div = document.createElement("div");
-        div.className = "log-entry";
-        div.innerHTML = `<span class="time">${new Date(notif.timestamp).toLocaleTimeString()}</span> <span class="type">${notif.type}</span> <span class="data">${JSON.stringify(notif.data)}</span>`;
+        div.className = "log-entry" + (isSystem ? " system" : "");
+        div.innerHTML = html;
         log.prepend(div);
       }
 
-      function logSystem(msg) {
-        const log = document.getElementById("log");
-        const div = document.createElement("div");
-        div.className = "log-entry system";
-        div.textContent = `${new Date().toLocaleTimeString()} — ${msg}`;
-        log.prepend(div);
+      function now() {
+        return new Date().toLocaleTimeString();
       }
 
-      function clearLog() {
-        document.getElementById("log").innerHTML = "";
-      }
+      // --- Wire up SSENotificationClient events ---
+
+      client.addEventListener("connected", (e) => {
+        setStatus(true, `Connected as ${e.detail.userId}`);
+        logEntry(`${now()} — Connected as ${e.detail.userId}`, true);
+      });
+
+      client.addEventListener("disconnected", (e) => {
+        setStatus(false, "Disconnected");
+        logEntry(`${now()} — Disconnected (was ${e.detail.userId})`, true);
+      });
+
+      client.addEventListener("error", () => {
+        setStatus(false, "Reconnecting...");
+        logEntry(`${now()} — Connection lost — browser will retry`, true);
+      });
+
+      client.addEventListener("notification", (e) => {
+        const n = e.detail;
+        logEntry(
+          `<span class="time">${new Date(n.timestamp).toLocaleTimeString()}</span> ` +
+          `<span class="type">${n.type}</span> ` +
+          `<span class="data">${JSON.stringify(n.data)}</span>`
+        );
+      });
+
+      // --- Wire up buttons ---
+
+      document.getElementById("btnConnect").addEventListener("click", () => {
+        const userId = document.getElementById("userId").value.trim();
+        if (!userId) return alert("Enter a user ID");
+        client.connect(userId);
+      });
+
+      document.getElementById("btnDisconnect").addEventListener("click", () => {
+        client.disconnect();
+      });
+
+      document.getElementById("btnSend").addEventListener("click", async () => {
+        const userId = document.getElementById("targetUserId").value.trim();
+        const type = document.getElementById("notifType").value.trim();
+        let data = {};
+        try { data = JSON.parse(document.getElementById("notifData").value); } catch {}
+        const result = await client.send(userId, type, data);
+        logEntry(`${now()} — POST /send → ${JSON.stringify(result)}`, true);
+      });
+
+      document.getElementById("btnBroadcast").addEventListener("click", async () => {
+        const type = document.getElementById("notifType").value.trim();
+        let data = {};
+        try { data = JSON.parse(document.getElementById("notifData").value); } catch {}
+        const result = await client.broadcast(type, data);
+        logEntry(`${now()} — POST /broadcast → ${JSON.stringify(result)}`, true);
+      });
+
+      document.getElementById("btnClear").addEventListener("click", () => {
+        log.innerHTML = "";
+      });
     </script>
   </body>
 </html>
