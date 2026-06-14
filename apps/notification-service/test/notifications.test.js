@@ -1,5 +1,6 @@
 const request = require("supertest");
-const { app, connections, queue } = require("../src/server");
+const { app } = require("../src/server");
+const { connections, queue } = require("../src/notification-store");
 
 beforeEach(() => {
   connections.clear();
