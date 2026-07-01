@@ -76,16 +76,18 @@
 
     <script src="/sse-client.js"></script>
     <script>
+      // Demo page that exercises the browser client against the local notification service.
       const client = new SSENotificationClient();
       const log = document.getElementById("log");
 
-      // --- UI helpers ---
+      // Updates the connection badge and label in one place.
 
       function setStatus(connected, text) {
         document.getElementById("dot").className = "dot" + (connected ? " connected" : "");
         document.getElementById("statusText").textContent = text;
       }
 
+      // Prepends an entry so the newest activity stays visible at the top.
       function logEntry(html, isSystem = false) {
         const div = document.createElement("div");
         div.className = "log-entry" + (isSystem ? " system" : "");
@@ -93,11 +95,12 @@
         log.prepend(div);
       }
 
+      // Keeps timestamps consistent across UI events and incoming notifications.
       function now() {
         return new Date().toLocaleTimeString();
       }
 
-      // --- Wire up SSENotificationClient events ---
+      // Client lifecycle events update the status area and the debug log.
 
       client.addEventListener("connected", (e) => {
         setStatus(true, `Connected as ${e.detail.userId}`);
@@ -123,7 +126,7 @@
         );
       });
 
-      // --- Wire up buttons ---
+      // Button handlers let the page act as both sender and receiver during manual tests.
 
       document.getElementById("btnConnect").addEventListener("click", () => {
         const userId = document.getElementById("userId").value.trim();
@@ -139,6 +142,7 @@
         const userId = document.getElementById("targetUserId").value.trim();
         const type = document.getElementById("notifType").value.trim();
         let data = {};
+        // Invalid JSON falls back to an empty payload so the demo stays usable.
         try { data = JSON.parse(document.getElementById("notifData").value); } catch {}
         const result = await client.send(userId, type, data);
         logEntry(`${now()} — POST /send → ${JSON.stringify(result)}`, true);

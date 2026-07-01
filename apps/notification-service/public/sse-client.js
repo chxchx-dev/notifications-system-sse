@@ -23,19 +23,23 @@ class SSENotificationClient extends EventTarget {
   #userId = null;
   #eventSource = null;
 
+  // Stores the base service URL once so every request uses the same origin/prefix.
   constructor({ baseUrl = "" } = {}) {
     super();
     this.#baseUrl = baseUrl.replace(/\/$/, "");
   }
 
+  // Exposes whether the underlying EventSource is fully open.
   get connected() {
     return this.#eventSource?.readyState === EventSource.OPEN;
   }
 
+  // Returns the user currently bound to the SSE stream.
   get userId() {
     return this.#userId;
   }
 
+  // Opens a new SSE stream for the provided user and emits browser-friendly events.
   connect(userId) {
     if (!userId) throw new Error("userId is required");
     if (this.#eventSource) this.disconnect();
@@ -52,6 +56,7 @@ class SSENotificationClient extends EventTarget {
     this.#eventSource.onmessage = (e) => {
       try {
         const notification = JSON.parse(e.data);
+        // Emit a generic event plus a type-specific one for ergonomic subscriptions.
         this.dispatchEvent(new CustomEvent("notification", { detail: notification }));
         this.dispatchEvent(new CustomEvent(notification.type, { detail: notification }));
       } catch {
@@ -64,6 +69,7 @@ class SSENotificationClient extends EventTarget {
     };
   }
 
+  // Closes the current stream and informs listeners that the client went offline.
   disconnect() {
     this.#eventSource?.close();
     this.#eventSource = null;
@@ -72,6 +78,7 @@ class SSENotificationClient extends EventTarget {
     this.dispatchEvent(new CustomEvent("disconnected", { detail: { userId } }));
   }
 
+  // Sends a direct notification through the REST endpoint.
   async send(targetUserId, type, data = {}) {
     const res = await fetch(`${this.#baseUrl}/api/notify/send`, {
       method: "POST",
@@ -81,6 +88,7 @@ class SSENotificationClient extends EventTarget {
     return res.json();
   }
 
+  // Sends the same notification payload to every active connection.
   async broadcast(type, data = {}) {
     const res = await fetch(`${this.#baseUrl}/api/notify/broadcast`, {
       method: "POST",

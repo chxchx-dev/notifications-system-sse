@@ -1,8 +1,10 @@
+// Integration tests for the HTTP API and the in-memory notification behavior.
 const request = require("supertest");
 const { app } = require("../src/server");
 const { connections, queue } = require("../src/notification-store");
 
 beforeEach(() => {
+  // Reset shared in-memory state so every test runs in isolation.
   connections.clear();
   queue.clear();
 });

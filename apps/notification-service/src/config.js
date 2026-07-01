@@ -1,3 +1,4 @@
+// Centralized environment parsing so the rest of the app consumes typed values.
 require("dotenv").config();
 
 module.exports = {
